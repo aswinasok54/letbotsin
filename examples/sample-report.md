@@ -1,4 +1,4 @@
-# geocheck report
+# letbotsin report
 
 ## AI search readiness: https://good-example.com/
 

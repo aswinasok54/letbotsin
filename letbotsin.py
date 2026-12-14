@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-geocheck — AI search readiness checker.
+letbotsin — AI search readiness checker.
 
 Audits a website for how visible it is to AI search engines and LLM crawlers
 (ChatGPT, Claude, Perplexity, Gemini, ...) and prints a scored Markdown report.
 
 Usage:
-    python geocheck.py example.com
-    python geocheck.py example.com another.com --out report.md
-    python geocheck.py example.com --json
+    python letbotsin.py example.com
+    python letbotsin.py example.com another.com --out report.md
+    python letbotsin.py example.com --json
 
 Standard library only. No API keys.
 """
@@ -28,7 +28,7 @@ from urllib.parse import urljoin, urlparse
 
 __version__ = "0.2.0"
 
-USER_AGENT = f"geocheck/{__version__} (+https://github.com/aswinasok54/geocheck)"
+USER_AGENT = f"letbotsin/{__version__} (+https://github.com/aswinasok54/letbotsin)"
 TIMEOUT = 15
 
 # AI crawlers worth checking. (user-agent token, operator, purpose)
@@ -478,7 +478,7 @@ def to_html(reports: list[Report], cta_url: str = DEFAULT_CTA_URL, cta_text: str
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{t["page"]}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:{t["card"]};border:1px solid {t["line"]}">
 <tr><td style="padding:32px 28px 12px">
-<p style="{mono}font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:{t["dim"]};margin:0">$ geocheck --report</p>
+<p style="{mono}font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:{t["dim"]};margin:0">$ letbotsin --report</p>
 <h1 style="{mono}font-size:24px;line-height:1.3;font-weight:800;margin:10px 0 10px;color:{t["fg"]}">Is your site visible to <span style="{'color:' + t['mark'] if theme == 'dark' else 'text-decoration:underline'}">AI search</span>?</h1>
 <p style="{mono}font-size:13px;color:{t["dim"]};line-height:1.6;margin:0">How ready your site is to be crawled, understood and cited by ChatGPT, Perplexity, Claude and Gemini, plus the fixes that matter most.</p>
 {"".join(blocks)}
@@ -490,7 +490,7 @@ def to_html(reports: list[Report], cta_url: str = DEFAULT_CTA_URL, cta_text: str
 <a href="{e(cta_url)}" style="display:inline-block;padding:13px 20px;{mono}font-size:14px;font-weight:700;color:{t["on_mark"]};text-decoration:none">{e(cta_text)} &rarr;</a>
 </td></tr></table>
 </td></tr></table>
-<p style="{mono}font-size:11px;color:{t["dim"]};margin:28px 0 8px">generated with <a href="https://github.com/aswinasok54/geocheck" style="color:{t["dim"]}">geocheck</a></p>
+<p style="{mono}font-size:11px;color:{t["dim"]};margin:28px 0 8px">generated with <a href="https://github.com/aswinasok54/letbotsin" style="color:{t["dim"]}">letbotsin</a></p>
 </td></tr></table></td></tr></table></body></html>
 """
 
@@ -515,7 +515,7 @@ def main(argv=None) -> int:
     if args.json:
         text = json.dumps([asdict(r) for r in reports], indent=2, ensure_ascii=False)
     else:
-        text = "# geocheck report\n\n" + "\n---\n\n".join(to_markdown(r) for r in reports)
+        text = "# letbotsin report\n\n" + "\n---\n\n".join(to_markdown(r) for r in reports)
         if len(reports) > 1:
             text += "\n## Summary\n\n| Site | Score | Grade |\n|---|---|---|\n" + "\n".join(
                 f"| {r.site} | {r.score} | {r.grade or '—'} |"

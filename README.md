@@ -1,14 +1,16 @@
-# geocheck — is your website visible to AI search?
+# letbotsin — is your website letting AI search in?
 
 More and more buyers ask ChatGPT, Perplexity, Claude or Gemini instead of Google. If those engines can't crawl, read or understand your site, you don't get cited, even if you rank well in classic SEO.
 
-**geocheck** is a small command-line tool that audits a website for **GEO (Generative Engine Optimization)** readiness. In about 5 seconds you get a scored report and **copy-paste fixes**: robots.txt rules, a JSON-LD block and an `llms.txt` draft built from your sitemap.
+**letbotsin** (*let bots in*) is a small command-line tool that audits a website for **GEO (Generative Engine Optimization)** readiness. In about 5 seconds you get a scored report and **copy-paste fixes**: robots.txt rules, a JSON-LD block and an `llms.txt` draft built from your sitemap.
 
 ```bash
-python geocheck.py yourdomain.com
+python letbotsin.py yourdomain.com
 ```
 
-No API keys. No dependencies. Just Python 3.9+.
+No API keys. No dependencies. No signup. Just Python 3.9+.
+
+> Block AI *training* bots if you want to. But let the AI *search* bots in, or you won't be cited in AI answers.
 
 ---
 
@@ -68,22 +70,22 @@ Full samples: [Markdown](examples/sample-report.md) · [HTML, dark](examples/sam
 
 ```bash
 # Single site
-python geocheck.py example.com
+python letbotsin.py example.com
 
 # Compare competitors — adds a ranked summary table
-python geocheck.py yoursite.com competitor1.com competitor2.com
+python letbotsin.py yoursite.com competitor1.com competitor2.com
 
 # Save as Markdown (paste into Notion, a client doc, a GitHub issue …)
-python geocheck.py example.com --out report.md
+python letbotsin.py example.com --out report.md
 
 # Email-ready HTML report with a call-to-action button
-python geocheck.py example.com --html report.html \
+python letbotsin.py example.com --html report.html \
   --cta-url "https://calendly.com/you/strategy-call" \
   --cta-text "Book a free audit walkthrough" \
   --theme light            # default is dark
 
 # JSON for dashboards or spreadsheets
-python geocheck.py example.com --json > report.json
+python letbotsin.py example.com --json > report.json
 ```
 
 ### HTML report
