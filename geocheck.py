@@ -26,7 +26,7 @@ from dataclasses import dataclass, field, asdict
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 USER_AGENT = f"geocheck/{__version__} (+https://github.com/aswinasok54/geocheck)"
 TIMEOUT = 15
@@ -199,6 +199,7 @@ class Report:
     grade: str = ""
     checks: list[Check] = field(default_factory=list)
     bots: list[dict] = field(default_factory=list)
+    snippets: dict = field(default_factory=dict)   # ready-to-paste fixes
     error: str = ""
 
 
@@ -229,6 +230,9 @@ def check_site(target: str) -> Report:
     crit_total = len(SEARCH_CRITICAL)
     pts = round(20 * (crit_total - len(blocked_critical)) / crit_total)
     pts += 10 if not [b for b in blocked_any if b not in SEARCH_CRITICAL] else 5
+    if blocked_critical:
+        rep.snippets["robots.txt — remove the Disallow rules for these bots and use this instead"] = (
+            "text", "\n\n".join(f"User-agent: {b}\nAllow: /" for b in blocked_critical))
     rep.checks.append(Check(
         "AI crawler access (robots.txt)",
         "pass" if not blocked_any else ("fail" if blocked_critical else "warn"),
@@ -236,7 +240,7 @@ def check_site(target: str) -> Report:
         ("All AI crawlers allowed." if not blocked_any else f"Blocked: {', '.join(blocked_any)}.")
         + ("" if has_robots else " (No robots.txt found — everything allowed by default.)"),
         "" if not blocked_critical else
-        "Allow AI *search* bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot, Bingbot) "
+        "Allow AI search bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot, Bingbot) "
         "even if you block training bots — otherwise you can't be cited in AI answers.",
     ))
 
@@ -255,6 +259,10 @@ def check_site(target: str) -> Report:
     sitemaps = rp.site_maps() or [urljoin(base, "/sitemap.xml")]
     sm = fetch(sitemaps[0])
     ok = bool(sm and sm.status == 200 and ("<urlset" in sm.body or "<sitemapindex" in sm.body))
+    sitemap_urls = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sm.body) if ok else []
+    if not ok:
+        rep.snippets["robots.txt — point crawlers to your sitemap"] = (
+            "text", f"Sitemap: {urljoin(base, '/sitemap.xml')}")
     rep.checks.append(Check(
         "XML sitemap", "pass" if ok else "warn", 5 if ok else 0, 5,
         f"Found at {sitemaps[0]}." if ok else "No sitemap found in robots.txt or /sitemap.xml.",
@@ -272,7 +280,7 @@ def check_site(target: str) -> Report:
     elif words >= 100:
         st, pts, d = "warn", 10, f"Only {words} words in the raw HTML."
     else:
-        st, pts, d = "fail", 0, f"Only {words} words in the raw HTML ({p.scripts} scripts) — content likely rendered by JavaScript."
+        st, pts, d = "fail", 0, f"Only {words} word{'' if words == 1 else 's'} in the raw HTML ({p.scripts} scripts) — content likely rendered by JavaScript."
     rep.checks.append(Check(
         "Content readable without JavaScript", st, pts, 20, d,
         "" if st == "pass" else "Most AI crawlers don't run JavaScript. Use server-side "
@@ -337,6 +345,23 @@ def check_site(target: str) -> Report:
         "" if not misses else "Add a canonical link, <html lang>, and Open Graph tags.",
     ))
 
+    name = (p.meta.get("og:site_name") or re.split(r"\s[|–—-]\s", p.title)[0] or urlparse(base).netloc).strip()
+    desc = p.meta.get("description") or p.meta.get("og:description") or ""
+    if not any(t in types for t in ("Organization", "LocalBusiness", "Person")):
+        org = {"@context": "https://schema.org", "@type": "Organization", "name": name, "url": base,
+               "description": desc or "TODO: one sentence on what you do",
+               "logo": urljoin(base, "/logo.png"), "sameAs": ["https://www.linkedin.com/company/TODO"]}
+        rep.snippets["JSON-LD — paste inside <head> on your homepage"] = (
+            "html", '<script type="application/ld+json">\n' + json.dumps(org, indent=2, ensure_ascii=False) + "\n</script>")
+    if not any(c.name == "llms.txt" and c.status == "pass" for c in rep.checks):
+        links = [u for u in sitemap_urls if urlparse(u).netloc == urlparse(base).netloc][:15] or [base]
+        lines = [f"# {name}", "", f"> {desc or 'TODO: one-sentence summary of what you do and for whom'}", "",
+                 "## Key pages", ""]
+        for u in links:
+            slug = urlparse(u).path.strip("/").split("/")[-1].replace("-", " ").replace("_", " ")
+            lines.append(f"- [{slug.title() or 'Home'}]({u}): TODO short description")
+        rep.snippets["llms.txt — save as /llms.txt at your site root (draft)"] = ("markdown", "\n".join(lines))
+
     rep.score = sum(c.points for c in rep.checks)
     rep.grade = ("A" if rep.score >= 85 else "B" if rep.score >= 70 else
                  "C" if rep.score >= 55 else "D" if rep.score >= 40 else "F")
@@ -368,7 +393,85 @@ def to_markdown(rep: Report) -> str:
         out.append("\n### Top fixes\n")
         for c in sorted(fixes, key=lambda c: c.points - c.max_points):
             out.append(f"- **{c.name}** — {c.fix}")
+    if rep.snippets:
+        out.append("\n### Copy-paste fixes\n")
+        for title, (lang, code) in rep.snippets.items():
+            out.append(f"**{title}**\n\n```{lang}\n{code}\n```\n")
     return "\n".join(out) + "\n"
+
+
+DEFAULT_CTA_URL = "https://aswinasok.com"
+DEFAULT_CTA_TEXT = "Book a free, no-frills strategy call"
+GRADE_COLOR = {"A": "#16a34a", "B": "#65a30d", "C": "#ca8a04", "D": "#ea580c", "F": "#dc2626"}
+
+
+def to_html(reports: list[Report], cta_url: str = DEFAULT_CTA_URL, cta_text: str = DEFAULT_CTA_TEXT) -> str:
+    """Self-contained, email-safe HTML (tables + inline styles), with a CTA button."""
+    from html import escape as e
+    font = "font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
+    mono = "font-family:SFMono-Regular,Menlo,Consolas,monospace;"
+    icon = {"pass": "&#9989;", "warn": "&#9888;&#65039;", "fail": "&#10060;"}
+
+    def button():
+        return (f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto">'
+                f'<tr><td style="background:#111;border-radius:6px">'
+                f'<a href="{e(cta_url)}" style="display:inline-block;padding:14px 26px;{font}'
+                f'font-size:16px;font-weight:600;color:#fff;text-decoration:none">{e(cta_text)} &rarr;</a>'
+                f'</td></tr></table>')
+
+    blocks = []
+    for r in reports:
+        if r.error:
+            blocks.append(f'<h2 style="{font}font-size:20px">{e(r.site)}</h2><p style="{font}">{e(r.error)}</p>')
+            continue
+        color = GRADE_COLOR.get(r.grade, "#111")
+        rows = "".join(
+            f'<tr><td style="padding:10px 8px;border-bottom:1px solid #eee;width:28px">{icon[c.status]}</td>'
+            f'<td style="padding:10px 8px;border-bottom:1px solid #eee;{font}font-size:14px">'
+            f'<strong>{e(c.name)}</strong><br><span style="color:#555">{e(c.detail)}</span></td>'
+            f'<td style="padding:10px 8px;border-bottom:1px solid #eee;{font}font-size:14px;'
+            f'text-align:right;white-space:nowrap">{c.points}/{c.max_points}</td></tr>'
+            for c in r.checks)
+        fixes = "".join(
+            f'<li style="margin-bottom:8px"><strong>{e(c.name)}:</strong> {e(c.fix)}</li>'
+            for c in sorted([c for c in r.checks if c.fix], key=lambda c: c.points - c.max_points))
+        snippets = "".join(
+            f'<p style="{font}font-size:14px;margin:18px 0 6px"><strong>{e(t)}</strong></p>'
+            f'<pre style="{mono}font-size:12px;background:#f5f5f5;border:1px solid #e5e5e5;border-radius:6px;'
+            f'padding:12px;white-space:pre-wrap;word-break:break-word;margin:0">{e(code)}</pre>'
+            for t, (_, code) in r.snippets.items())
+        blocked = [b["bot"] for b in r.bots if not b["allowed"]]
+        blocks.append(f"""
+<h2 style="{font}font-size:20px;margin:32px 0 4px">{e(r.site)}</h2>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0 20px"><tr>
+ <td style="background:{color};color:#fff;{font}font-size:34px;font-weight:700;padding:12px 18px;border-radius:8px">{r.grade}</td>
+ <td style="padding-left:16px;{font}font-size:15px;color:#333"><strong style="font-size:22px">{r.score}/100</strong><br>AI search readiness score</td>
+</tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">{rows}</table>
+<p style="{font}font-size:13px;color:#555;margin-top:10px">AI crawlers blocked: {e(', '.join(blocked)) if blocked else 'none'}</p>
+{f'<h3 style="{font}font-size:17px;margin-top:28px">What to fix first</h3><ol style="{font}font-size:14px;color:#222;padding-left:20px">{fixes}</ol>' if fixes else ''}
+{f'<h3 style="{font}font-size:17px;margin-top:28px">Copy-paste fixes</h3>{snippets}' if snippets else ''}""")
+
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI search readiness report</title></head>
+<body style="margin:0;background:#f4f4f4">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#fff;border-radius:10px">
+<tr><td style="padding:28px 28px 8px">
+<p style="{font}font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#888;margin:0">geocheck report</p>
+<h1 style="{font}font-size:26px;margin:6px 0 8px;color:#111">Is your site visible to AI search?</h1>
+<p style="{font}font-size:15px;color:#444;line-height:1.5;margin:0">How ready your site is to be crawled, understood and cited by ChatGPT, Perplexity, Claude and Gemini, with the fixes that matter most.</p>
+{"".join(blocks)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:32px;background:#fafafa;border:1px solid #eee;border-radius:8px">
+<tr><td style="padding:22px;text-align:center">
+<p style="{font}font-size:17px;font-weight:600;margin:0 0 6px;color:#111">Want help turning this into more AI citations?</p>
+<p style="{font}font-size:14px;color:#555;margin:0">30 minutes, no pitch deck, no obligation. We go through your report and agree on the 3 changes worth making first.</p>
+{button()}
+</td></tr></table>
+<p style="{font}font-size:12px;color:#999;text-align:center;margin:24px 0">Generated with <a href="https://github.com/aswinasok54/geocheck" style="color:#999">geocheck</a></p>
+</td></tr></table></td></tr></table></body></html>
+"""
 
 
 def main(argv=None) -> int:
@@ -376,6 +479,9 @@ def main(argv=None) -> int:
     ap.add_argument("sites", nargs="+", help="Domains or URLs, e.g. example.com")
     ap.add_argument("--json", action="store_true", help="Output JSON instead of Markdown")
     ap.add_argument("--out", help="Write the report to this file")
+    ap.add_argument("--html", metavar="FILE", help="Also write an email-ready HTML report to FILE")
+    ap.add_argument("--cta-url", default=DEFAULT_CTA_URL, help="Booking link for the HTML report's button")
+    ap.add_argument("--cta-text", default=DEFAULT_CTA_TEXT, help="Button text for the HTML report")
     ap.add_argument("--version", action="version", version=__version__)
     args = ap.parse_args(argv)
 
@@ -393,6 +499,11 @@ def main(argv=None) -> int:
                 f"| {r.site} | {r.score} | {r.grade or '—'} |"
                 for r in sorted(reports, key=lambda r: -r.score))
             text += "\n"
+
+    if args.html:
+        with open(args.html, "w", encoding="utf-8") as f:
+            f.write(to_html(reports, args.cta_url, args.cta_text))
+        print(f"HTML report saved to {args.html}", file=sys.stderr)
 
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
