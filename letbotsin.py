@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-letbotsin — AI search readiness checker.
+Let Bots In (letbotsin) — AI search readiness checker.
 
 Audits a website for how visible it is to AI search engines and LLM crawlers
 (ChatGPT, Claude, Perplexity, Gemini, ...) and prints a scored Markdown report.
@@ -490,7 +490,7 @@ def to_html(reports: list[Report], cta_url: str = DEFAULT_CTA_URL, cta_text: str
 <a href="{e(cta_url)}" style="display:inline-block;padding:13px 20px;{mono}font-size:14px;font-weight:700;color:{t["on_mark"]};text-decoration:none">{e(cta_text)} &rarr;</a>
 </td></tr></table>
 </td></tr></table>
-<p style="{mono}font-size:11px;color:{t["dim"]};margin:28px 0 8px">generated with <a href="https://github.com/aswinasok54/letbotsin" style="color:{t["dim"]}">letbotsin</a></p>
+<p style="{mono}font-size:11px;color:{t["dim"]};margin:28px 0 8px">generated with <a href="https://github.com/aswinasok54/letbotsin" style="color:{t["dim"]}">Let Bots In</a></p>
 </td></tr></table></td></tr></table></body></html>
 """
 
@@ -515,7 +515,7 @@ def main(argv=None) -> int:
     if args.json:
         text = json.dumps([asdict(r) for r in reports], indent=2, ensure_ascii=False)
     else:
-        text = "# letbotsin report\n\n" + "\n---\n\n".join(to_markdown(r) for r in reports)
+        text = "# Let Bots In report\n\n" + "\n---\n\n".join(to_markdown(r) for r in reports)
         if len(reports) > 1:
             text += "\n## Summary\n\n| Site | Score | Grade |\n|---|---|---|\n" + "\n".join(
                 f"| {r.site} | {r.score} | {r.grade or '—'} |"

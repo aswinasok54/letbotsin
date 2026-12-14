@@ -1,8 +1,8 @@
-# letbotsin — is your website letting AI search in?
+# Let Bots In — is your website letting AI search in?
 
 More and more buyers ask ChatGPT, Perplexity, Claude or Gemini instead of Google. If those engines can't crawl, read or understand your site, you don't get cited, even if you rank well in classic SEO.
 
-**letbotsin** (*let bots in*) is a small command-line tool that audits a website for **GEO (Generative Engine Optimization)** readiness. In about 5 seconds you get a scored report and **copy-paste fixes**: robots.txt rules, a JSON-LD block and an `llms.txt` draft built from your sitemap.
+**Let Bots In** (`letbotsin`) is a small command-line tool that audits a website for **GEO (Generative Engine Optimization)** readiness. In about 5 seconds you get a scored report and **copy-paste fixes**: robots.txt rules, a JSON-LD block and an `llms.txt` draft built from your sitemap.
 
 ```bash
 python letbotsin.py yourdomain.com
@@ -65,6 +65,10 @@ Every failed check comes with a fix you can paste straight in. For example, an `
 ```
 
 Full samples: [Markdown](examples/sample-report.md) · [HTML, dark](examples/sample-report.html) · [HTML, light](examples/sample-report-light.html)
+
+## Web version
+
+Don't want to use a terminal? The same checks run in the browser: enter a URL, get the report and the copy-paste fixes. The code is in [`web/`](web/) (a Cloudflare Worker).
 
 ## Usage
 

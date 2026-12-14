@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Let Bots In: is your website letting AI search in?</title>
+<meta name="description" content="Free check: can ChatGPT, Perplexity, Claude and Gemini crawl, read and cite your website? Get a score and copy-paste fixes in seconds.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--panel:#0B0B0B;--fg:#F2F2F2;--dim:#8C8C8C;--line:#2A2A2A;--mark:#F5D547;--fail:#E5484D;--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--mono);line-height:1.6}
+.wrap{max-width:880px;margin:0 auto;padding:56px 24px 80px}
+.kicker{color:var(--dim);font-size:.85rem}
+.kicker b{color:var(--mark);font-weight:500}
+h1{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.2;margin:12px 0 14px}
+h1 span{color:var(--mark)}
+.lede{color:var(--dim);max-width:62ch;margin-bottom:32px}
+.foot{color:var(--dim);font-size:.8rem;margin-top:48px}
+.foot a{color:var(--dim)}
+/* ---- checker widget (shared with aswinasok.com) ---- */
+.lbi-form{display:flex;align-items:stretch;border:1px solid var(--line);background:var(--panel)}
+.lbi-prompt{padding:14px 0 14px 16px;color:var(--mark);white-space:nowrap}
+.lbi-form input{flex:1;min-width:0;background:transparent;border:0;color:var(--fg);font:inherit;padding:14px 12px;outline:none}
+.lbi-form input::placeholder{color:#555}
+.lbi-form button{font:inherit;font-weight:700;background:var(--mark);color:#000;border:0;padding:0 20px;cursor:pointer}
+.lbi-form button:disabled{opacity:.6;cursor:wait}
+.lbi-form:focus-within{border-color:var(--dim)}
+.lbi-note{color:var(--dim);font-size:.78rem;margin-top:10px}
+.lbi-status{margin-top:24px;color:var(--dim);font-size:.88rem;white-space:pre-line}
+.lbi-status .err{color:var(--fail)}
+.lbi-out{margin-top:28px}
+.lbi-head{display:flex;align-items:center;gap:18px;margin-bottom:6px}
+.lbi-grade{background:var(--mark);color:#000;font-weight:800;font-size:2rem;line-height:1;padding:12px 18px}
+.lbi-score{font-size:1.5rem;font-weight:800}
+.lbi-score small{display:block;font-size:.8rem;font-weight:400;color:var(--dim)}
+.lbi-site{color:var(--dim);font-size:.85rem;margin-bottom:20px;word-break:break-all}
+.lbi-label{color:var(--dim);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;margin:30px 0 10px}
+.lbi-checks{border-top:1px solid var(--line)}
+.lbi-row{display:grid;grid-template-columns:64px 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.lbi-row b{font-weight:700}
+.lbi-row p{color:var(--dim)}
+.lbi-tag{font-weight:700;font-size:.78rem;padding-top:2px}
+.lbi-tag.pass{color:var(--dim)} .lbi-tag.warn{color:var(--mark)} .lbi-tag.fail{color:var(--fail)}
+.lbi-pts{white-space:nowrap}
+.lbi-bots{display:flex;flex-wrap:wrap;gap:6px;font-size:.75rem}
+.lbi-bots span{border:1px solid var(--line);padding:3px 8px;color:var(--dim)}
+.lbi-bots span.no{border-color:var(--fail);color:var(--fail)}
+.lbi-fixes{list-style:none;counter-reset:f;display:grid;gap:10px;font-size:.86rem}
+.lbi-fixes li{counter-increment:f;display:grid;grid-template-columns:32px 1fr;color:var(--dim)}
+.lbi-fixes li::before{content:counter(f,decimal-leading-zero);color:var(--mark);font-weight:700}
+.lbi-fixes b{color:var(--fg)}
+.lbi-snip{margin-top:16px}
+.lbi-snip-h{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.82rem;font-weight:700;margin-bottom:6px}
+.lbi-snip-h button{font:inherit;font-size:.75rem;background:none;color:var(--dim);border:1px solid var(--line);padding:3px 10px;cursor:pointer}
+.lbi-snip-h button:hover{color:var(--fg);border-color:var(--dim)}
+.lbi-snip pre{background:var(--panel);border:1px solid var(--line);padding:14px;font-size:.78rem;overflow-x:auto}
+.lbi-cta{margin-top:36px;border:1px solid var(--line);background:var(--panel);padding:24px}
+.lbi-cta p{color:var(--dim);font-size:.88rem;margin:6px 0 18px;max-width:60ch}
+.lbi-cta a{display:inline-block;background:var(--mark);color:#000;font-weight:700;text-decoration:none;padding:12px 18px}
+@media (max-width:560px){.lbi-prompt{display:none}.lbi-row{grid-template-columns:56px 1fr;}.lbi-pts{grid-column:2}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="kicker">Let Bots In · <b>free</b> · no signup</p>
+  <h1>Is your website letting <span>AI search</span> in?</h1>
+  <p class="lede">Checks whether ChatGPT, Perplexity, Claude and Gemini can crawl, read and cite your site. You get a score and copy-paste fixes in seconds.</p>
+
+  <div id="letbotsin" data-api="" data-cta="https://aswinasok.com/#book">
+    <form class="lbi-form" novalidate>
+      <span class="lbi-prompt">$ letbotsin</span>
+      <input name="url" type="text" inputmode="url" autocomplete="url" placeholder="yoursite.com" aria-label="Website address" required>
+      <button type="submit">Run check</button>
+    </form>
+    <p class="lbi-note">Checks your homepage only. Nothing is stored.</p>
+    <div class="lbi-status" aria-live="polite"></div>
+    <div class="lbi-out"></div>
+  </div>
+
+  <p class="foot">Open source on <a href="https://github.com/aswinasok54/letbotsin">GitHub</a> · built by <a href="https://aswinasok.com">Aswin Asok</a></p>
+</main>
+
+<script>
+(function () {
+  const root = document.getElementById("letbotsin");
+  const api = (root.dataset.api || "").replace(/\/$/, "");
+  const cta = root.dataset.cta || "https://aswinasok.com/#book";
+  const form = root.querySelector("form"), input = form.url, btn = form.querySelector("button");
+  const status = root.querySelector(".lbi-status"), out = root.querySelector(".lbi-out");
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function render(r) {
+    out.replaceChildren();
+    const head = el("div", "lbi-head");
+    head.append(el("div", "lbi-grade", r.grade));
+    const sc = el("div", "lbi-score", r.score + "/100"); sc.append(el("small", null, "AI search readiness"));
+    head.append(sc);
+    out.append(head, el("p", "lbi-site", "> " + r.site));
+
+    out.append(el("p", "lbi-label", "// checks"));
+    const list = el("div", "lbi-checks");
+    for (const c of r.checks) {
+      const row = el("div", "lbi-row");
+      row.append(el("span", "lbi-tag " + c.status, "[" + c.status.toUpperCase() + "]"));
+      const body = el("div"); body.append(el("b", null, c.name), el("p", null, c.detail));
+      row.append(body, el("span", "lbi-pts", c.points + "/" + c.max_points));
+      list.append(row);
+    }
+    out.append(list);
+
+    out.append(el("p", "lbi-label", "// ai crawlers"));
+    const bots = el("div", "lbi-bots");
+    for (const b of r.bots) { const s = el("span", b.allowed ? "" : "no", (b.allowed ? "" : "✕ ") + b.bot); s.title = b.operator + " · " + b.purpose; bots.append(s); }
+    out.append(bots);
+
+    const fixes = r.checks.filter(c => c.fix).sort((a, b) => (a.points - a.max_points) - (b.points - b.max_points));
+    if (fixes.length) {
+      out.append(el("p", "lbi-label", "// fix these first"));
+      const ol = el("ol", "lbi-fixes");
+      for (const c of fixes) { const li = el("li"); const d = el("div"); d.append(el("b", null, c.name + ". "), document.createTextNode(c.fix)); li.append(d); ol.append(li); }
+      out.append(ol);
+    }
+    if (r.snippets && r.snippets.length) {
+      out.append(el("p", "lbi-label", "// copy-paste fixes"));
+      for (const s of r.snippets) {
+        const box = el("div", "lbi-snip"), h = el("div", "lbi-snip-h"), copy = el("button", null, "copy");
+        copy.type = "button";
+        copy.onclick = () => navigator.clipboard.writeText(s.code).then(() => { copy.textContent = "copied"; setTimeout(() => copy.textContent = "copy", 1500); });
+        h.append(el("span", null, s.title), copy);
+        box.append(h, el("pre", null, s.code));
+        out.append(box);
+      }
+    }
+    const c = el("div", "lbi-cta");
+    c.append(el("b", null, r.score >= 85 ? "Your site is ready. Want AI to actually recommend you?" : "Want help turning this into AI citations?"));
+    c.append(el("p", null, "30 minutes. No pitch deck, no obligation. We go through your report and agree on the 3 changes worth making first."));
+    const a = el("a", null, "Book a free, no-frills strategy call →"); a.href = cta; c.append(a);
+    out.append(c);
+  }
+
+  const run = () => form.requestSubmit();
+  const preset = new URLSearchParams(location.search).get("url");
+  if (preset) { input.value = preset; setTimeout(run, 0); }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = input.value.trim();
+    if (!url) { input.focus(); return; }
+    btn.disabled = true; out.replaceChildren();
+    status.textContent = "> fetching robots.txt, llms.txt, sitemap and homepage …";
+    try {
+      const res = await fetch(api + "/api/check?url=" + encodeURIComponent(url));
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || "Something went wrong.");
+      status.textContent = "";
+      render(data);
+      if (window.gtag) window.gtag("event", "letbotsin_check", { grade: data.grade });
+    } catch (err) {
+      status.replaceChildren(el("span", "err", "[ERROR] " + (err.message || "Could not run the check.")));
+    } finally { btn.disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>

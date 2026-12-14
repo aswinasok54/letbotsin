@@ -1,0 +1,16 @@
+{
+  // Let Bots In — web checker (Cloudflare Worker)
+  "name": "letbotsin",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "vars": {
+    // Sites allowed to call the API from the browser. Comma-separated.
+    "ALLOWED_ORIGINS": "https://aswinasok.com,https://www.aswinasok.com"
+  },
+  // 10 checks per minute per visitor IP
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

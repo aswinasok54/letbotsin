@@ -1,4 +1,4 @@
-# letbotsin report
+# Let Bots In report
 
 ## AI search readiness: https://good-example.com/
 
