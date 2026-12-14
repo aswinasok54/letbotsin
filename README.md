@@ -62,7 +62,7 @@ Every failed check comes with a fix you can paste straight in. For example, an `
 </script>
 ```
 
-Full samples (two sites compared): [Markdown](examples/sample-report.md) · [HTML](examples/sample-report.html)
+Full samples: [Markdown](examples/sample-report.md) · [HTML, dark](examples/sample-report.html) · [HTML, light](examples/sample-report-light.html)
 
 ## Usage
 
@@ -79,7 +79,8 @@ python geocheck.py example.com --out report.md
 # Email-ready HTML report with a call-to-action button
 python geocheck.py example.com --html report.html \
   --cta-url "https://calendly.com/you/strategy-call" \
-  --cta-text "Book a free audit walkthrough"
+  --cta-text "Book a free audit walkthrough" \
+  --theme light            # default is dark
 
 # JSON for dashboards or spreadsheets
 python geocheck.py example.com --json > report.json
@@ -88,6 +89,10 @@ python geocheck.py example.com --json > report.json
 ### HTML report
 
 `--html` creates a self-contained, email-safe report (tables and inline styles only, so it renders in Gmail and Outlook). It includes a grade badge, the prioritised fixes, code snippets and a call-to-action button. Point the button anywhere with `--cta-url`. You can send it to a client after a call or attach it to a proposal.
+
+Two themes: **dark** (default; terminal style, monospace, one yellow accent) and **light** (for email apps that recolour dark emails).
+
+![HTML report call-to-action](examples/html-report-cta.png)
 
 ## Who it's for
 

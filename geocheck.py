@@ -400,76 +400,97 @@ def to_markdown(rep: Report) -> str:
     return "\n".join(out) + "\n"
 
 
-DEFAULT_CTA_URL = "https://aswinasok.com"
+DEFAULT_CTA_URL = "https://aswinasok.com/#book"
 DEFAULT_CTA_TEXT = "Book a free, no-frills strategy call"
-GRADE_COLOR = {"A": "#16a34a", "B": "#65a30d", "C": "#ca8a04", "D": "#ea580c", "F": "#dc2626"}
+
+THEMES = {
+    # Default: terminal look (black, off-white, one yellow accent, monospace)
+    "dark": {"page": "#000000", "card": "#000000", "panel": "#0B0B0B", "fg": "#F2F2F2", "dim": "#8C8C8C",
+             "line": "#2A2A2A", "mark": "#F5D547", "on_mark": "#000000", "fail": "#E5484D"},
+    # Light: safer for clients whose email apps recolour dark emails
+    "light": {"page": "#F4F4F4", "card": "#FFFFFF", "panel": "#F5F5F5", "fg": "#111111", "dim": "#666666",
+              "line": "#E5E5E5", "mark": "#111111", "on_mark": "#FFFFFF", "fail": "#C62828"},
+}
 
 
-def to_html(reports: list[Report], cta_url: str = DEFAULT_CTA_URL, cta_text: str = DEFAULT_CTA_TEXT) -> str:
+def to_html(reports: list[Report], cta_url: str = DEFAULT_CTA_URL, cta_text: str = DEFAULT_CTA_TEXT,
+            theme: str = "dark") -> str:
     """Self-contained, email-safe HTML (tables + inline styles), with a CTA button."""
     from html import escape as e
-    font = "font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
-    mono = "font-family:SFMono-Regular,Menlo,Consolas,monospace;"
-    icon = {"pass": "&#9989;", "warn": "&#9888;&#65039;", "fail": "&#10060;"}
+    t = THEMES.get(theme, THEMES["dark"])
+    mono = "font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;"
+    tag_color = {"pass": t["dim"], "warn": t["mark"] if theme == "dark" else "#B7791F", "fail": t["fail"]}
 
-    def button():
-        return (f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto">'
-                f'<tr><td style="background:#111;border-radius:6px">'
-                f'<a href="{e(cta_url)}" style="display:inline-block;padding:14px 26px;{font}'
-                f'font-size:16px;font-weight:600;color:#fff;text-decoration:none">{e(cta_text)} &rarr;</a>'
-                f'</td></tr></table>')
+    def tag(status):
+        return (f'<span style="{mono}font-size:12px;font-weight:700;color:{tag_color[status]};'
+                f'white-space:nowrap">[{status.upper()}]</span>')
+
+    def label(text):
+        return (f'<p style="{mono}font-size:12px;letter-spacing:.08em;text-transform:uppercase;'
+                f'color:{t["dim"]};margin:32px 0 10px">// {e(text)}</p>')
 
     blocks = []
     for r in reports:
         if r.error:
-            blocks.append(f'<h2 style="{font}font-size:20px">{e(r.site)}</h2><p style="{font}">{e(r.error)}</p>')
+            blocks.append(f'<p style="{mono}font-size:16px;font-weight:700;color:{t["fg"]};margin:36px 0 6px">'
+                          f'&gt; {e(r.site)}</p><p style="{mono}font-size:13px;color:{t["fail"]}">'
+                          f'[ERROR] {e(r.error)}</p>')
             continue
-        color = GRADE_COLOR.get(r.grade, "#111")
         rows = "".join(
-            f'<tr><td style="padding:10px 8px;border-bottom:1px solid #eee;width:28px">{icon[c.status]}</td>'
-            f'<td style="padding:10px 8px;border-bottom:1px solid #eee;{font}font-size:14px">'
-            f'<strong>{e(c.name)}</strong><br><span style="color:#555">{e(c.detail)}</span></td>'
-            f'<td style="padding:10px 8px;border-bottom:1px solid #eee;{font}font-size:14px;'
-            f'text-align:right;white-space:nowrap">{c.points}/{c.max_points}</td></tr>'
+            f'<tr><td valign="top" style="padding:12px 10px 12px 0;border-bottom:1px solid {t["line"]};width:58px">{tag(c.status)}</td>'
+            f'<td style="padding:12px 0;border-bottom:1px solid {t["line"]};{mono}font-size:13px;line-height:1.5">'
+            f'<span style="color:{t["fg"]};font-weight:700">{e(c.name)}</span><br>'
+            f'<span style="color:{t["dim"]}">{e(c.detail)}</span></td>'
+            f'<td valign="top" style="padding:12px 0 12px 10px;border-bottom:1px solid {t["line"]};{mono}font-size:13px;'
+            f'color:{t["fg"]};text-align:right;white-space:nowrap">{c.points}/{c.max_points}</td></tr>'
             for c in r.checks)
         fixes = "".join(
-            f'<li style="margin-bottom:8px"><strong>{e(c.name)}:</strong> {e(c.fix)}</li>'
-            for c in sorted([c for c in r.checks if c.fix], key=lambda c: c.points - c.max_points))
+            f'<tr><td valign="top" style="{mono}font-size:13px;color:{t["mark"] if theme == "dark" else t["fg"]};'
+            f'font-weight:700;padding:0 10px 10px 0;width:24px">{i:02d}</td>'
+            f'<td style="{mono}font-size:13px;line-height:1.55;color:{t["dim"]};padding:0 0 10px">'
+            f'<span style="color:{t["fg"]};font-weight:700">{e(c.name)}.</span> {e(c.fix)}</td></tr>'
+            for i, c in enumerate(sorted([c for c in r.checks if c.fix], key=lambda c: c.points - c.max_points), 1))
         snippets = "".join(
-            f'<p style="{font}font-size:14px;margin:18px 0 6px"><strong>{e(t)}</strong></p>'
-            f'<pre style="{mono}font-size:12px;background:#f5f5f5;border:1px solid #e5e5e5;border-radius:6px;'
-            f'padding:12px;white-space:pre-wrap;word-break:break-word;margin:0">{e(code)}</pre>'
-            for t, (_, code) in r.snippets.items())
+            f'<p style="{mono}font-size:13px;font-weight:700;color:{t["fg"]};margin:18px 0 6px">{e(title)}</p>'
+            f'<pre style="{mono}font-size:12px;line-height:1.5;background:{t["panel"]};color:{t["fg"]};'
+            f'border:1px solid {t["line"]};padding:14px;white-space:pre-wrap;word-break:break-word;margin:0">{e(code)}</pre>'
+            for title, (_, code) in r.snippets.items())
         blocked = [b["bot"] for b in r.bots if not b["allowed"]]
         blocks.append(f"""
-<h2 style="{font}font-size:20px;margin:32px 0 4px">{e(r.site)}</h2>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0 20px"><tr>
- <td style="background:{color};color:#fff;{font}font-size:34px;font-weight:700;padding:12px 18px;border-radius:8px">{r.grade}</td>
- <td style="padding-left:16px;{font}font-size:15px;color:#333"><strong style="font-size:22px">{r.score}/100</strong><br>AI search readiness score</td>
+<p style="{mono}font-size:16px;font-weight:700;color:{t["fg"]};margin:40px 0 14px">&gt; {e(r.site)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px"><tr>
+ <td style="background:{t["mark"]};color:{t["on_mark"]};{mono}font-size:30px;font-weight:800;padding:10px 18px">{r.grade}</td>
+ <td style="padding-left:16px;{mono}font-size:13px;color:{t["dim"]}"><span style="font-size:24px;font-weight:800;color:{t["fg"]}">{r.score}/100</span><br>AI search readiness</td>
 </tr></table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">{rows}</table>
-<p style="{font}font-size:13px;color:#555;margin-top:10px">AI crawlers blocked: {e(', '.join(blocked)) if blocked else 'none'}</p>
-{f'<h3 style="{font}font-size:17px;margin-top:28px">What to fix first</h3><ol style="{font}font-size:14px;color:#222;padding-left:20px">{fixes}</ol>' if fixes else ''}
-{f'<h3 style="{font}font-size:17px;margin-top:28px">Copy-paste fixes</h3>{snippets}' if snippets else ''}""")
+{label("checks")}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-top:1px solid {t["line"]}">{rows}</table>
+<p style="{mono}font-size:12px;color:{t["dim"]};margin:12px 0 0">AI crawlers blocked: <span style="color:{t["fail"] if blocked else t["fg"]}">{e(', '.join(blocked)) if blocked else 'none'}</span></p>
+{(label("fix these first") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{fixes}</table>') if fixes else ''}
+{(label("copy-paste fixes") + snippets) if snippets else ''}""")
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI search readiness report</title></head>
-<body style="margin:0;background:#f4f4f4">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#fff;border-radius:10px">
-<tr><td style="padding:28px 28px 8px">
-<p style="{font}font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#888;margin:0">geocheck report</p>
-<h1 style="{font}font-size:26px;margin:6px 0 8px;color:#111">Is your site visible to AI search?</h1>
-<p style="{font}font-size:15px;color:#444;line-height:1.5;margin:0">How ready your site is to be crawled, understood and cited by ChatGPT, Perplexity, Claude and Gemini, with the fixes that matter most.</p>
+<meta name="color-scheme" content="{'dark' if theme == 'dark' else 'light'}"><meta name="supported-color-schemes" content="{'dark' if theme == 'dark' else 'light'}">
+<title>AI search readiness report</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+</head>
+<body style="margin:0;background:{t["page"]}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{t["page"]}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:{t["card"]};border:1px solid {t["line"]}">
+<tr><td style="padding:32px 28px 12px">
+<p style="{mono}font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:{t["dim"]};margin:0">$ geocheck --report</p>
+<h1 style="{mono}font-size:24px;line-height:1.3;font-weight:800;margin:10px 0 10px;color:{t["fg"]}">Is your site visible to <span style="{'color:' + t['mark'] if theme == 'dark' else 'text-decoration:underline'}">AI search</span>?</h1>
+<p style="{mono}font-size:13px;color:{t["dim"]};line-height:1.6;margin:0">How ready your site is to be crawled, understood and cited by ChatGPT, Perplexity, Claude and Gemini, plus the fixes that matter most.</p>
 {"".join(blocks)}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:32px;background:#fafafa;border:1px solid #eee;border-radius:8px">
-<tr><td style="padding:22px;text-align:center">
-<p style="{font}font-size:17px;font-weight:600;margin:0 0 6px;color:#111">Want help turning this into more AI citations?</p>
-<p style="{font}font-size:14px;color:#555;margin:0">30 minutes, no pitch deck, no obligation. We go through your report and agree on the 3 changes worth making first.</p>
-{button()}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:40px;background:{t["panel"]};border:1px solid {t["line"]}">
+<tr><td style="padding:24px">
+<p style="{mono}font-size:15px;font-weight:700;margin:0 0 8px;color:{t["fg"]}">Want help turning this into AI citations?</p>
+<p style="{mono}font-size:13px;line-height:1.6;color:{t["dim"]};margin:0 0 20px">30 minutes. No pitch deck, no obligation. We go through your report and agree on the 3 changes worth making first.</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:{t["mark"]};border:1px solid {t["mark"]}">
+<a href="{e(cta_url)}" style="display:inline-block;padding:13px 20px;{mono}font-size:14px;font-weight:700;color:{t["on_mark"]};text-decoration:none">{e(cta_text)} &rarr;</a>
 </td></tr></table>
-<p style="{font}font-size:12px;color:#999;text-align:center;margin:24px 0">Generated with <a href="https://github.com/aswinasok54/geocheck" style="color:#999">geocheck</a></p>
+</td></tr></table>
+<p style="{mono}font-size:11px;color:{t["dim"]};margin:28px 0 8px">generated with <a href="https://github.com/aswinasok54/geocheck" style="color:{t["dim"]}">geocheck</a></p>
 </td></tr></table></td></tr></table></body></html>
 """
 
@@ -482,6 +503,7 @@ def main(argv=None) -> int:
     ap.add_argument("--html", metavar="FILE", help="Also write an email-ready HTML report to FILE")
     ap.add_argument("--cta-url", default=DEFAULT_CTA_URL, help="Booking link for the HTML report's button")
     ap.add_argument("--cta-text", default=DEFAULT_CTA_TEXT, help="Button text for the HTML report")
+    ap.add_argument("--theme", choices=["dark", "light"], default="dark", help="HTML report theme (default: dark)")
     ap.add_argument("--version", action="version", version=__version__)
     args = ap.parse_args(argv)
 
@@ -502,7 +524,7 @@ def main(argv=None) -> int:
 
     if args.html:
         with open(args.html, "w", encoding="utf-8") as f:
-            f.write(to_html(reports, args.cta_url, args.cta_text))
+            f.write(to_html(reports, args.cta_url, args.cta_text, args.theme))
         print(f"HTML report saved to {args.html}", file=sys.stderr)
 
     if args.out:
